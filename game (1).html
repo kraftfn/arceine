@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Arkanoid Game</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Work+Sans:wght@300;400;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #1a1a1a;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+            --accent: #ffffff;
+            --border: #2a2a2a;
+            --shadow: rgba(0, 0, 0, 0.5);
+        }
+
+        body {
+            font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        #app {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ==================== НАВИГАЦИЯ ==================== */
+        .nav {
+            display: flex;
+            justify-content: space-around;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 0;
+            position: relative;
+        }
+
+        .nav-item {
+            flex: 1;
+            padding: 16px 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            position: relative;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .nav-item.active {
+            color: var(--text-primary);
+        }
+
+        .nav-item.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 2px;
+            background: var(--accent);
+            border-radius: 2px 2px 0 0;
+        }
+
+        /* ==================== ЭКРАНЫ ==================== */
+        .screen {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* ==================== ИГРА ==================== */
+        #gameScreen {
+            position: relative;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            background: var(--bg-primary);
+            touch-action: none;
+        }
+
+        .game-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .score {
+            font-family: 'Space Mono', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-shadow: 0 2px 8px var(--shadow);
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(10, 10, 10, 0.95);
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid var(--border);
+            display: none;
+            backdrop-filter: blur(10px);
+            max-width: 90%;
+        }
+
+        .game-over.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -45%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+
+        .game-over h2 {
+            font-size: 32px;
+            margin-bottom: 16px;
+            font-weight: 700;
+        }
+
+        .game-over p {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+
+        /* ==================== КНОПКИ ==================== */
+        .btn {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border: none;
+            padding: 16px 32px;
+            border-radius: 100px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-primary);
+            border: 2px solid var(--border);
+            margin-left: 12px;
+        }
+
+        /* ==================== ПРОФИЛЬ ==================== */
+        #profileScreen {
+            padding: 24px;
+        }
+
+        .profile-header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--bg-secondary);
+            margin: 0 auto 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            border: 3px solid var(--border);
+        }
+
+        .profile-name {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .profile-username {
+            color: var(--text-secondary);
+            font-size: 16px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* ==================== ADMIN PANEL ==================== */
+        .admin-panel {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 24px;
+            margin-top: 32px;
+            border: 1px solid var(--border);
+            display: none;
+        }
+
+        .admin-panel.show {
+            display: block;
+        }
+
+        .admin-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: var(--text-secondary);
+        }
+
+        .admin-input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+        }
+
+        /* ==================== ЛИДЕРБОРД ==================== */
+        #leaderboardScreen {
+            padding: 24px;
+        }
+
+        .leaderboard-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .leaderboard-rank {
+            font-size: 24px;
+            font-weight: 700;
+            width: 50px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .leaderboard-rank.top {
+            color: #FFD700;
+        }
+
+        .leaderboard-info {
+            flex: 1;
+        }
+
+        .leaderboard-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .leaderboard-stats {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .leaderboard-points {
+            font-size: 20px;
+            font-weight: 700;
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* ==================== ДРУЗЬЯ ==================== */
+        #friendsScreen {
+            padding: 24px;
+        }
+
+        .friends-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .friends-title {
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .friend-item {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .friend-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--bg-primary);
+            margin-right: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .friend-info {
+            flex: 1;
+        }
+
+        .friend-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .friend-stats {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .btn-play {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* ==================== МУЛЬТИПЛЕЕР ==================== */
+        #multiplayerScreen {
+            position: relative;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        #multiCanvas {
+            width: 100%;
+            height: 100%;
+            background: var(--bg-primary);
+            touch-action: none;
+        }
+
+        .multi-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .player-info {
+            background: rgba(10, 10, 10, 0.8);
+            padding: 12px 20px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .player-name {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .player-score {
+            font-size: 24px;
+            font-weight: 700;
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* ==================== МОДАЛЬНОЕ ОКНО ==================== */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            padding: 32px;
+            border-radius: 24px;
+            max-width: 90%;
+            width: 400px;
+            border: 1px solid var(--border);
+        }
+
+        .modal-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 16px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .modal-buttons .btn {
+            flex: 1;
+        }
+
+        /* ==================== ЗАГРУЗКА ==================== */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Навигация -->
+        <nav class="nav">
+            <button class="nav-item active" data-screen="game">Игра</button>
+            <button class="nav-item" data-screen="multiplayer">С другом</button>
+            <button class="nav-item" data-screen="leaderboard">Топ</button>
+            <button class="nav-item" data-screen="friends">Друзья</button>
+            <button class="nav-item" data-screen="profile">Профиль</button>
+        </nav>
+
+        <!-- Экран: Одиночная игра -->
+        <div id="gameScreen" class="screen active">
+            <canvas id="gameCanvas"></canvas>
+            <div class="game-overlay">
+                <div class="score" id="score">0</div>
+            </div>
+            <div class="game-over" id="gameOver">
+                <h2>Игра окончена</h2>
+                <p>Ваш счет: <span id="finalScore">0</span></p>
+                <button class="btn" onclick="restartGame()">Играть снова</button>
+            </div>
+        </div>
+
+        <!-- Экран: Мультиплеер -->
+        <div id="multiplayerScreen" class="screen">
+            <canvas id="multiCanvas"></canvas>
+            <div class="multi-overlay">
+                <div class="player-info">
+                    <div class="player-name">Вы</div>
+                    <div class="player-score" id="player1Score">0</div>
+                </div>
+                <div class="player-info">
+                    <div class="player-name">Оппонент</div>
+                    <div class="player-score" id="player2Score">0</div>
+                </div>
+            </div>
+            <div class="game-over" id="multiGameOver">
+                <h2 id="multiResult">Победа!</h2>
+                <p>Счет: <span id="multiFinalScore">0 : 0</span></p>
+                <button class="btn" onclick="restartMultiplayer()">Новая игра</button>
+            </div>
+        </div>
+
+        <!-- Экран: Лидерборд -->
+        <div id="leaderboardScreen" class="screen">
+            <h1 class="leaderboard-title">🏆 Лидеры</h1>
+            <div id="leaderboardList"></div>
+        </div>
+
+        <!-- Экран: Друзья -->
+        <div id="friendsScreen" class="screen">
+            <div class="friends-header">
+                <h1 class="friends-title">👥 Друзья</h1>
+                <button class="btn" onclick="showAddFriendModal()">Добавить</button>
+            </div>
+            <div id="friendsList"></div>
+        </div>
+
+        <!-- Экран: Профиль -->
+        <div id="profileScreen" class="screen">
+            <div class="profile-header">
+                <div class="profile-avatar" id="profileAvatar">👤</div>
+                <div class="profile-name" id="profileName">Игрок</div>
+                <div class="profile-username" id="profileUsername">@username</div>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalPoints">0</div>
+                    <div class="stat-label">Очки</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalWins">0</div>
+                    <div class="stat-label">Победы</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalLosses">0</div>
+                    <div class="stat-label">Поражения</div>
+                </div>
+            </div>
+            
+            <!-- Админ панель -->
+            <div class="admin-panel" id="adminPanel">
+                <div class="admin-title">⚙️ Админ панель</div>
+                <input type="number" class="admin-input" id="adminUserId" placeholder="User ID">
+                <input type="number" class="admin-input" id="adminPoints" placeholder="Очки">
+                <input type="number" class="admin-input" id="adminWins" placeholder="Победы">
+                <input type="number" class="admin-input" id="adminLosses" placeholder="Поражения">
+                <button class="btn" onclick="updateUserStats()">Обновить статистику</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Добавить друга -->
+    <div class="modal" id="addFriendModal">
+        <div class="modal-content">
+            <h2 class="modal-title">Добавить друга</h2>
+            <input type="number" class="modal-input" id="friendIdInput" placeholder="Введите ID друга">
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+                <button class="btn" onclick="addFriend()">Добавить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // Получение данных пользователя
+        const user = tg.initDataUnsafe.user || {
+            id: 123456789,
+            first_name: 'Игрок',
+            username: 'player',
+            photo_url: null
+        };
+
+        // ==================== НАВИГАЦИЯ ====================
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const screenName = item.dataset.screen;
+                switchScreen(screenName);
+            });
+        });
+
+        function switchScreen(screenName) {
+            // Обновление активного пункта меню
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.screen === screenName) {
+                    item.classList.add('active');
+                }
+            });
+
+            // Показ нужного экрана
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenName + 'Screen').classList.add('active');
+
+            // Загрузка данных для экрана
+            if (screenName === 'leaderboard') loadLeaderboard();
+            if (screenName === 'friends') loadFriends();
+            if (screenName === 'profile') loadProfile();
+            if (screenName === 'game') initGame();
+            if (screenName === 'multiplayer') initMultiplayer();
+        }
+
+        // ==================== ОДИНОЧНАЯ ИГРА ====================
+        let canvas, ctx;
+        let ball, paddle, score, gameRunning, animationId;
+
+        function initGame() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            // Установка размеров canvas
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight - 60; // Высота навигации
+
+            // Инициализация объектов
+            paddle = {
+                width: canvas.width * 0.25,
+                height: 12,
+                x: canvas.width / 2 - (canvas.width * 0.25) / 2,
+                y: canvas.height - 40,
+                speed: 8
+            };
+
+            ball = {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                radius: 8,
+                dx: 4 * (Math.random() > 0.5 ? 1 : -1),
+                dy: -4,
+                speed: 4
+            };
+
+            score = 0;
+            gameRunning = true;
+            document.getElementById('gameOver').classList.remove('show');
+
+            // Управление
+            let touchX = null;
+
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                touchX = e.touches[0].clientX;
+            });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (touchX !== null) {
+                    const currentX = e.touches[0].clientX;
+                    const deltaX = currentX - touchX;
+                    paddle.x += deltaX;
+                    paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, paddle.x));
+                    touchX = currentX;
+                }
+            });
+
+            canvas.addEventListener('touchend', () => {
+                touchX = null;
+            });
+
+            // Запуск игры
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Отрисовка платформы
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, paddle.height / 2);
+            ctx.fill();
+
+            // Отрисовка мяча
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Движение мяча
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Отражение от стен
+            if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+                ball.dx = -ball.dx;
+            }
+
+            if (ball.y - ball.radius < 0) {
+                ball.dy = -ball.dy;
+            }
+
+            // Отражение от платформы
+            if (ball.y + ball.radius > paddle.y &&
+                ball.x > paddle.x &&
+                ball.x < paddle.x + paddle.width) {
+                
+                // Вычисление угла отражения
+                const hitPos = (ball.x - paddle.x) / paddle.width;
+                const angle = (hitPos - 0.5) * Math.PI * 0.8;
+                
+                ball.dx = Math.sin(angle) * ball.speed;
+                ball.dy = -Math.abs(Math.cos(angle) * ball.speed);
+                
+                score += 10;
+                document.getElementById('score').textContent = score;
+                
+                // Увеличение скорости
+                if (score % 100 === 0) {
+                    ball.speed += 0.5;
+                }
+            }
+
+            // Проверка на проигрыш
+            if (ball.y + ball.radius > canvas.height) {
+                endGame();
+                return;
+            }
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            gameRunning = false;
+            cancelAnimationFrame(animationId);
+            
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').classList.add('show');
+
+            // Отправка результатов боту
+            tg.sendData(JSON.stringify({
+                action: 'save_game',
+                points: score,
+                game_type: 'single'
+            }));
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        // ==================== МУЛЬТИПЛЕЕР ====================
+        let multiCanvas, multiCtx;
+        let multiBall, player1Paddle, player2Paddle;
+        let player1Score = 0, player2Score = 0;
+        let multiRunning = false;
+
+        function initMultiplayer() {
+            multiCanvas = document.getElementById('multiCanvas');
+            multiCtx = multiCanvas.getContext('2d');
+            
+            multiCanvas.width = window.innerWidth;
+            multiCanvas.height = window.innerHeight - 60;
+
+            // Платформы
+            player1Paddle = {
+                width: multiCanvas.width * 0.25,
+                height: 12,
+                x: multiCanvas.width / 2 - (multiCanvas.width * 0.25) / 2,
+                y: multiCanvas.height - 40
+            };
+
+            player2Paddle = {
+                width: multiCanvas.width * 0.25,
+                height: 12,
+                x: multiCanvas.width / 2 - (multiCanvas.width * 0.25) / 2,
+                y: 40
+            };
+
+            // Мяч
+            multiBall = {
+                x: multiCanvas.width / 2,
+                y: multiCanvas.height / 2,
+                radius: 8,
+                dx: 4 * (Math.random() > 0.5 ? 1 : -1),
+                dy: 4 * (Math.random() > 0.5 ? 1 : -1),
+                speed: 4
+            };
+
+            player1Score = 0;
+            player2Score = 0;
+            multiRunning = true;
+            document.getElementById('multiGameOver').classList.remove('show');
+
+            // Управление
+            let touchX = null;
+
+            multiCanvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                touchX = e.touches[0].clientX;
+            });
+
+            multiCanvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (touchX !== null) {
+                    const currentX = e.touches[0].clientX;
+                    const deltaX = currentX - touchX;
+                    player1Paddle.x += deltaX;
+                    player1Paddle.x = Math.max(0, Math.min(multiCanvas.width - player1Paddle.width, player1Paddle.x));
+                    touchX = currentX;
+                }
+            });
+
+            multiCanvas.addEventListener('touchend', () => {
+                touchX = null;
+            });
+
+            multiGameLoop();
+        }
+
+        function multiGameLoop() {
+            if (!multiRunning) return;
+
+            multiCtx.clearRect(0, 0, multiCanvas.width, multiCanvas.height);
+
+            // Отрисовка платформ
+            multiCtx.fillStyle = '#ffffff';
+            
+            // Нижняя платформа (игрок)
+            multiCtx.beginPath();
+            multiCtx.roundRect(player1Paddle.x, player1Paddle.y, player1Paddle.width, player1Paddle.height, player1Paddle.height / 2);
+            multiCtx.fill();
+
+            // Верхняя платформа (оппонент - AI)
+            multiCtx.beginPath();
+            multiCtx.roundRect(player2Paddle.x, player2Paddle.y, player2Paddle.width, player2Paddle.height, player2Paddle.height / 2);
+            multiCtx.fill();
+
+            // AI для верхней платформы
+            const paddleCenter = player2Paddle.x + player2Paddle.width / 2;
+            if (multiBall.dy < 0) { // Мяч летит к верхней платформе
+                if (paddleCenter < multiBall.x - 10) {
+                    player2Paddle.x += 3;
+                } else if (paddleCenter > multiBall.x + 10) {
+                    player2Paddle.x -= 3;
+                }
+            }
+            player2Paddle.x = Math.max(0, Math.min(multiCanvas.width - player2Paddle.width, player2Paddle.x));
+
+            // Отрисовка мяча
+            multiCtx.beginPath();
+            multiCtx.arc(multiBall.x, multiBall.y, multiBall.radius, 0, Math.PI * 2);
+            multiCtx.fill();
+
+            // Движение мяча
+            multiBall.x += multiBall.dx;
+            multiBall.y += multiBall.dy;
+
+            // Отражение от стен
+            if (multiBall.x + multiBall.radius > multiCanvas.width || multiBall.x - multiBall.radius < 0) {
+                multiBall.dx = -multiBall.dx;
+            }
+
+            // Отражение от нижней платформы (игрок)
+            if (multiBall.y + multiBall.radius > player1Paddle.y &&
+                multiBall.x > player1Paddle.x &&
+                multiBall.x < player1Paddle.x + player1Paddle.width &&
+                multiBall.dy > 0) {
+                
+                const hitPos = (multiBall.x - player1Paddle.x) / player1Paddle.width;
+                const angle = (hitPos - 0.5) * Math.PI * 0.8;
+                
+                multiBall.dx = Math.sin(angle) * multiBall.speed;
+                multiBall.dy = -Math.abs(Math.cos(angle) * multiBall.speed);
+            }
+
+            // Отражение от верхней платформы (оппонент)
+            if (multiBall.y - multiBall.radius < player2Paddle.y + player2Paddle.height &&
+                multiBall.x > player2Paddle.x &&
+                multiBall.x < player2Paddle.x + player2Paddle.width &&
+                multiBall.dy < 0) {
+                
+                const hitPos = (multiBall.x - player2Paddle.x) / player2Paddle.width;
+                const angle = (hitPos - 0.5) * Math.PI * 0.8;
+                
+                multiBall.dx = Math.sin(angle) * multiBall.speed;
+                multiBall.dy = Math.abs(Math.cos(angle) * multiBall.speed);
+            }
+
+            // Подсчет очков
+            if (multiBall.y + multiBall.radius > multiCanvas.height) {
+                player2Score++;
+                document.getElementById('player2Score').textContent = player2Score;
+                resetMultiBall();
+                
+                if (player2Score >= 5) {
+                    endMultiGame(false);
+                    return;
+                }
+            }
+
+            if (multiBall.y - multiBall.radius < 0) {
+                player1Score++;
+                document.getElementById('player1Score').textContent = player1Score;
+                resetMultiBall();
+                
+                if (player1Score >= 5) {
+                    endMultiGame(true);
+                    return;
+                }
+            }
+
+            requestAnimationFrame(multiGameLoop);
+        }
+
+        function resetMultiBall() {
+            multiBall.x = multiCanvas.width / 2;
+            multiBall.y = multiCanvas.height / 2;
+            multiBall.dx = 4 * (Math.random() > 0.5 ? 1 : -1);
+            multiBall.dy = 4 * (Math.random() > 0.5 ? 1 : -1);
+        }
+
+        function endMultiGame(won) {
+            multiRunning = false;
+            
+            document.getElementById('multiResult').textContent = won ? '🎉 Победа!' : '😔 Поражение';
+            document.getElementById('multiFinalScore').textContent = `${player1Score} : ${player2Score}`;
+            document.getElementById('multiGameOver').classList.add('show');
+        }
+
+        function restartMultiplayer() {
+            player1Score = 0;
+            player2Score = 0;
+            document.getElementById('player1Score').textContent = '0';
+            document.getElementById('player2Score').textContent = '0';
+            initMultiplayer();
+        }
+
+        // ==================== ЛИДЕРБОРД ====================
+        function loadLeaderboard() {
+            const list = document.getElementById('leaderboardList');
+            list.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+            // Симуляция загрузки данных
+            setTimeout(() => {
+                const leaders = [
+                    { id: 1, name: 'Александр', points: 1250, wins: 45 },
+                    { id: 2, name: 'Мария', points: 980, wins: 38 },
+                    { id: 3, name: 'Дмитрий', points: 875, wins: 32 },
+                    { id: 4, name: 'Анна', points: 720, wins: 28 },
+                    { id: 5, name: 'Сергей', points: 650, wins: 24 }
+                ];
+
+                list.innerHTML = leaders.map((leader, index) => `
+                    <div class="leaderboard-item">
+                        <div class="leaderboard-rank ${index < 3 ? 'top' : ''}">${index + 1}</div>
+                        <div class="leaderboard-info">
+                            <div class="leaderboard-name">${leader.name}</div>
+                            <div class="leaderboard-stats">${leader.wins} побед</div>
+                        </div>
+                        <div class="leaderboard-points">${leader.points}</div>
+                    </div>
+                `).join('');
+            }, 500);
+        }
+
+        // ==================== ДРУЗЬЯ ====================
+        function loadFriends() {
+            const list = document.getElementById('friendsList');
+            list.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+            setTimeout(() => {
+                const friends = [
+                    { id: 1, name: 'Иван', points: 450, wins: 18 },
+                    { id: 2, name: 'Елена', points: 320, wins: 12 }
+                ];
+
+                if (friends.length === 0) {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">👥</div>
+                            <p>У вас пока нет друзей<br>Добавьте друзей, чтобы играть вместе!</p>
+                        </div>
+                    `;
+                } else {
+                    list.innerHTML = friends.map(friend => `
+                        <div class="friend-item">
+                            <div class="friend-avatar">👤</div>
+                            <div class="friend-info">
+                                <div class="friend-name">${friend.name}</div>
+                                <div class="friend-stats">${friend.points} очков · ${friend.wins} побед</div>
+                            </div>
+                            <button class="btn-play" onclick="inviteToGame(${friend.id})">Играть</button>
+                        </div>
+                    `).join('');
+                }
+            }, 500);
+        }
+
+        function showAddFriendModal() {
+            document.getElementById('addFriendModal').classList.add('show');
+        }
+
+        function closeModal() {
+            document.getElementById('addFriendModal').classList.remove('show');
+        }
+
+        function addFriend() {
+            const friendId = document.getElementById('friendIdInput').value;
+            if (friendId) {
+                tg.showAlert('Запрос на добавление в друзья отправлен!');
+                closeModal();
+                document.getElementById('friendIdInput').value = '';
+            }
+        }
+
+        function inviteToGame(friendId) {
+            tg.showAlert('Приглашение в игру отправлено!');
+        }
+
+        // ==================== ПРОФИЛЬ ====================
+        function loadProfile() {
+            document.getElementById('profileName').textContent = user.first_name || 'Игрок';
+            document.getElementById('profileUsername').textContent = user.username ? `@${user.username}` : '';
+            
+            // Симуляция загрузки статистики
+            document.getElementById('totalPoints').textContent = '540';
+            document.getElementById('totalWins').textContent = '24';
+            document.getElementById('totalLosses').textContent = '8';
+
+            // Проверка на админа
+            const adminIds = [user.id]; // Добавьте реальные ID админов
+            if (adminIds.includes(user.id)) {
+                document.getElementById('adminPanel').classList.add('show');
+            }
+        }
+
+        function updateUserStats() {
+            const userId = document.getElementById('adminUserId').value;
+            const points = document.getElementById('adminPoints').value;
+            const wins = document.getElementById('adminWins').value;
+            const losses = document.getElementById('adminLosses').value;
+
+            if (userId) {
+                tg.showAlert('Статистика обновлена!');
+            }
+        }
+
+        // Инициализация при загрузке
+        initGame();
+    </script>
+</body>
+</html>
